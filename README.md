@@ -1,16 +1,50 @@
 # Webhook Ledger
 
-**The receiver committed. The worker died. Should the next worker send the message again?**
+**Find payments and refunds missing from your system.** Compare the CSV from a payment provider with your own export, then investigate the flagged operation IDs. Both files stay on your machine.
 
-Yes, with the same operation ID. This small Python library lets you reproduce that failure with two independent SQLite databases, inspect the retry and verify the final balance.
+A companion SQLite library handles webhook retries and delivery recovery for applications that need to prevent duplicates at ingestion.
 
-## Run the failure
+## Check two exports
 
-Python 3.11+ with SQLite. No packages, accounts or network access required.
+Python 3.11+ with the standard library. Run from a checkout without installing packages.
 
 ```sh
 git clone https://github.com/sysantonio/webhook-ledger.git
 cd webhook-ledger
+python3 -m webhook_ledger reconcile examples/provider.csv examples/internal.csv
+```
+
+The two [example files](examples) have eight rows each. Only two operations match cleanly.
+
+```text
+Provider rows 8 | Internal rows 8 | Matched IDs 2 | IDs to review 6
+ch_1002  missing internal  (provider 1, internal 0)
+ch_1003  duplicate provider  (provider 2, internal 1)
+ch_1004  conflict internal  (provider 1, internal 2)
+ch_1005  currency mismatch  (provider 1, internal 1)
+ch_1006  missing provider  (provider 0, internal 1)
+re_1004a  amount mismatch  (provider 1, internal 1)
+```
+
+Use the same account, time range and settlement filters on both sides. Match by a stable operation ID, with a distinct ID for each refund. The default CSV header is `operation_id,amount_cents,currency`. Refunds use negative amounts.
+
+If a provider exports `Referencia;Importe;Divisa` with decimal commas and your application stores integer cents, map only the provider side.
+
+```sh
+python3 -m webhook_ledger reconcile provider.csv internal.csv \
+  --provider-columns Referencia,Importe,Divisa \
+  --provider-delimiter semicolon --provider-format decimal-comma --json
+```
+
+Exit code **0** means the exports agree, **1** flags differences and **2** reports an input or I/O error. The included example intentionally returns 1. The command never changes either file or sends a payment. Review mismatches before taking any action.
+
+[CSV formats, automation and error handling](docs/reconcile.md) · [Reconciliation tests](tests/test_reconcile.py)
+
+## Recover a webhook delivery
+
+The receiver committed and the worker stopped before acknowledging success. A retry must use the original operation ID. Reproduce this failure with two temporary SQLite databases and a controlled clock.
+
+```sh
 python3 -m webhook_ledger demo
 python3 -m unittest discover -v
 ```

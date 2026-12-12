@@ -3,3 +3,10 @@ __pycache__/
 *.db
 *.db-*
 .venv/
+*.egg-info/
+build/
+dist/
+*.csv
+!examples/*.csv
+*.tsv
+*.json

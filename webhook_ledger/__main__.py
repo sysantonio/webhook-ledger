@@ -1,4 +1,4 @@
-"""Offline recovery scenario. No sockets or real payment data."""
+"""Compare payment exports or run an offline webhook recovery scenario."""
 
 import argparse
 import sqlite3
@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import Claim, Conflict, Event, Ledger
+from . import Claim, Conflict, Event, Ledger, reconcile
 
 
 def deliver(path: Path, message: Claim) -> bool:
@@ -82,9 +82,37 @@ def demo(folder: Path) -> None:
     print(f"OK        {count} unique receipts, both databases agree on {net} cents")
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["demo"])
-    parser.parse_args()
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("demo", help="replay a failure using temporary databases")
+    check = commands.add_parser(
+        "reconcile", help="compare two CSVs by operation ID",
+        description="Compare provider and internal exports. Exit 0 clean, 1 differences, 2 invalid.",
+        allow_abbrev=False,
+    )
+    for side in ("provider", "internal"):
+        check.add_argument(side, type=Path, metavar=f"{side}.csv")
+        check.add_argument(
+            f"--{side}-columns", default=reconcile.DEFAULT_COLUMNS, metavar="ID,AMOUNT,CURRENCY",
+            help=f"exact header names, default {reconcile.DEFAULT_COLUMNS}",
+        )
+        check.add_argument(
+            f"--{side}-delimiter", choices=reconcile.DELIMITERS, default="comma",
+            help="field separator (default comma)",
+        )
+        check.add_argument(
+            f"--{side}-format", choices=reconcile.FORMATS, default="cents",
+            help="amount units (default cents). Decimal formats require 1 or 2 fractional digits.",
+        )
+    check.add_argument("--json", action="store_true", help="emit a single JSON report")
+    args = parser.parse_args(argv)
+    if args.command == "reconcile":
+        return reconcile.run(args)
     with TemporaryDirectory() as tmp:
         demo(Path(tmp))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

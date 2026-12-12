@@ -1,0 +1,9 @@
+operation_id,amount_cents,currency
+ch_1001,12500,EUR
+re_1001a,-2500,EUR
+ch_1002,8400,EUR
+ch_1003,1900,EUR
+ch_1003,1900,EUR
+ch_1004,3600,EUR
+re_1004a,-900,EUR
+ch_1005,7950,USD
