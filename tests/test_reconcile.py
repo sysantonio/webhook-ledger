@@ -60,6 +60,7 @@ class ReconcileTests(unittest.TestCase):
         self.provider.write_text(
             '\ufeffNote;Gross;Transaction;Currency\r\n"private;note";700;op1;EUR\r\n',
             encoding="utf-8",
+            newline="",  # Preserve explicit CRLF on Windows as well as POSIX.
         )
         self.internal.write_text("ref\tccy\tnet\nop1\tUSD\t601\n")
         args = [
