@@ -5,11 +5,15 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     strategy:
       matrix:
+        os: [ubuntu-latest]
         python: ['3.11', '3.13', '3.14']
+        include:
+          - os: windows-latest
+            python: '3.12'
     steps:
       - uses: actions/checkout@v7
         with:
